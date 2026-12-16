@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLEETCONTROL</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#14212e;--line:#d8dee5;--acc:#0b5cad;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0d151d;--card:#16222d;--ink:#e6edf3;--line:#2a3a49;--acc:#4d9be8}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{background:#102a43;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:720px;margin:auto;padding:16px}.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;width:100%;padding:11px;margin:4px 0 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.p{background:var(--acc);border-color:var(--acc);color:#fff}header button{width:auto;margin:0}
+.r{display:flex;gap:8px}#msg:not(:empty){border-left:4px solid var(--acc);padding:8px 12px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header><b>FLEETCONTROL</b><button id="out" hidden>Ieșire</button></header>
+<main><div id="msg"></div><div id="app">Se încarcă…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db=supabase.createClient('https://zlooflplxfwwddaauckq.supabase.co','sb_publishable_EP7vB5gbXZNQrtvbMQw7lA_dXAnQiMN');
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const say=t=>$('#msg').textContent=t||'';
+const ST={active:'Activ',service:'În service',inactive:'Inactiv'};
+let user,member,trucks=[],edit=null,q='';
+
+const fail=e=>say(e.code==='23505'?'Există deja un camion cu acest număr sau VIN.':e.code==='23503'?'Camionul are date asociate. Treceți-l pe „Inactiv”.':'Eroare: '+e.message);
+
+async function load(){
+  const {data:{session}}=await db.auth.getSession();
+  user=session?.user;member=null;$('#out').hidden=!user;
+  if(!user)return authView();
+  const m=await db.from('memberships').select('company_id,role,companies(name)').eq('user_id',user.id).limit(1);
+  if(m.error)return fail(m.error);
+  member=m.data[0];
+  if(!member)return companyView();
+  const t=await db.from('trucks').select('*').order('plate');
+  if(t.error)return fail(t.error);
+  trucks=t.data.filter(x=>x.company_id===member.company_id);
+  view();
+}
+function authView(){
+  $('#app').innerHTML=`<form class="c" id="auth"><h2>Cont</h2>
+  <label>Email<input name="email" type="email" required autocomplete="email"></label>
+  <label>Parolă (minimum 8 caractere)<input name="password" type="password" minlength="8" required></label>
+  <button class="p" value="in">Intră în cont</button><button value="up">Creează cont nou</button></form>`;
+}
+function companyView(){
+  $('#app').innerHTML=`<form class="c" id="company"><h2>Firma ta</h2>
+  <label>Numele firmei<input name="name" minlength="2" required></label><button class="p">Creează firma</button></form>`;
+}
+function view(){
+  const can=['admin','fleet_manager'].includes(member.role);
+  const count=s=>trucks.filter(t=>t.status===s).length;
+  $('#app').innerHTML=`<h2>${esc(member.companies.name)}</h2>
+  <div class="c">Camioane: <b>${trucks.length}</b><br>Active: ${count('active')}, în service: ${count('service')}, inactive: ${count('inactive')}</div>
+  ${can?'<button class="p" data-a="new">Adaugă camion</button>':''}${edit?form():''}
+  <input id="q" placeholder="Caută după număr sau marcă" value="${esc(q)}"><div id="list"></div>`;
+  list();
+}
+function list(){
+  const can=['admin','fleet_manager'].includes(member.role);
+  $('#list').innerHTML=trucks.filter(t=>[t.plate,t.make,t.model].join(' ').toLowerCase().includes(q.toLowerCase())).map(t=>`<div class="c"><b>${esc(t.plate)}</b>, ${ST[t.status]}<br>${esc(t.make)} ${esc(t.model)} ${esc(t.year)}<br>VIN: ${esc(t.vin||'—')}<br>Rezervor: ${esc(t.tank_liters??'—')} L, consum estimat: ${esc(t.est_l_per_100km??'—')} L/100 km
+  <div class="r">${can?`<button data-a="edit" data-id="${t.id}">Modifică</button>`:''}${member.role==='admin'?`<button data-a="del" data-id="${t.id}">Șterge</button>`:''}</div></div>`).join('')||'<p>Niciun camion.</p>';
+}
+function form(){
+  const i=(n,l,x='')=>`<label>${l}<input name="${n}" value="${esc(edit[n])}" ${x}></label>`;
+  return `<form class="c" id="truck">${i('plate','Număr de înmatriculare','required')}${i('make','Marcă','required')}${i('model','Model')}
+  ${i('year','An fabricație','type="number" min="1980" max="2100"')}${i('vin','Serie VIN (17 caractere)','minlength="17" maxlength="17"')}
+  ${i('tank_liters','Capacitate rezervor (L)','type="number" min="1" step="0.1"')}${i('est_l_per_100km','Consum estimat (L/100 km)','type="number" min="1" step="0.01"')}
+  <label>Status<select name="status">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${edit.status===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  <button class="p">Salvează</button><button type="button" data-a="cancel">Renunță</button></form>`;
+}
+document.addEventListener('submit',async e=>{
+  e.preventDefault();say('');
+  const f=e.target,v=Object.fromEntries(new FormData(f)),btn=e.submitter;
+  if(btn)btn.disabled=true;
+  let r;
+  if(f.id==='auth'){
+    if(btn?.value==='up'){
+      r=await db.auth.signUp({...v,options:{emailRedirectTo:location.origin+location.pathname}});
+      if(!r.error&&!r.data.session){say('Verifică emailul și apasă linkul de confirmare.');btn.disabled=false;return}
+    }else r=await db.auth.signInWithPassword(v);
+  }else if(f.id==='company'){
+    r=await db.rpc('create_company',{p_name:v.name.trim()});
+  }else{
+    for(const k in v)v[k]=v[k].trim()||null;
+    r=edit.id?await db.from('trucks').update(v).eq('id',edit.id).select()
+             :await db.from('trucks').insert({...v,company_id:member.company_id}).select();
+    if(!r.error&&!r.data.length)r.error={message:'nu aveți permisiunea necesară'};
+    if(!r.error)edit=null;
+  }
+  if(btn)btn.disabled=false;
+  if(r.error)return fail(r.error);
+  load();
+});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='out'){await db.auth.signOut();edit=null;q='';say('');return load()}
+  const {a,id}=b.dataset;if(!a)return;
+  if(a==='new')edit={status:'active'};
+  if(a==='edit')edit={...trucks.find(t=>t.id===id)};
+  if(a==='cancel')edit=null;
+  if(a==='del'){
+    if(!confirm('Ștergi definitiv acest camion?'))return;
+    const r=await db.from('trucks').delete().eq('id',id).select();
+    if(r.error)return fail(r.error);
+    return load();
+  }
+  view();if(edit)$('#truck').scrollIntoView();
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;list()}});
+load();
+</script>
+</body>
+</html>
