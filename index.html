@@ -16,6 +16,8 @@ input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:n
 .p,nav .on{background:var(--acc);border-color:var(--acc);color:#fff}header button{width:auto;margin:0}
 .r{display:flex;gap:8px}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.g .c{margin:0}.g b{display:block;font-size:20px}
 i{display:block;height:10px;background:var(--acc);border-radius:3px}#msg:not(:empty){border-left:4px solid var(--acc);padding:8px 12px}
+@media print{:root{--bg:#fff;--card:#fff;--ink:#000}header,nav,.np,#msg{display:none}}
+table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid var(--line);padding:4px;text-align:left}
 </style>
 </head>
 <body>
@@ -23,6 +25,7 @@ i{display:block;height:10px;background:var(--acc);border-radius:3px}#msg:not(:em
 <nav id="nav"></nav>
 <main><div id="msg"></div><div id="app">Se încarcă…</div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 const db=supabase.createClient('https://zlooflplxfwwddaauckq.supabase.co','sb_publishable_EP7vB5gbXZNQrtvbMQw7lA_dXAnQiMN');
 const $=s=>document.querySelector(s);
@@ -36,7 +39,7 @@ const truck=['truck_id','Camion','@trucks'],driver=['driver_id','Șofer','@drive
 const T={
 trucks:['Camioane',[['plate','Număr de înmatriculare','text',1],['make','Marcă','text',1],['model','Model'],['year','An','number'],['vin','Serie VIN (17 caractere)'],['tank_liters','Rezervor (L)','number'],['est_l_per_100km','Consum estimat (L/100 km)','number'],['status','Status',{active:'Activ',service:'În service',inactive:'Inactiv'}]]],
 drivers:['Șoferi',[['full_name','Nume și prenume','text',1],['phone','Telefon','tel'],['license_number','Număr permis'],['active','Activ',{true:'Da',false:'Nu'}]]],
-fuel_cards:['Carduri',[['provider','Furnizor',{dkv:'DKV',uta:'UTA',eurowag:'Eurowag',shell:'Shell',other:'Altul'}],['identifier','Identificator (fără PIN)','text',1],truck,driver,['active','Activ',{true:'Da',false:'Blocat'}]]],
+fuel_cards:['Carduri',[['provider','Furnizor',{dkv:'DKV',uta:'UTA',eurowag:'Eurowag',shell:'Shell',edc:'EDC',other:'Altul'}],['identifier','Identificator (fără PIN)','text',1],truck,driver,['active','Activ',{true:'Da',false:'Blocat'}]]],
 fuel_transactions:['Alimentări',[['occurred_at','Data și ora','datetime-local',1],[...truck,1],driver,['card_id','Card','@fuel_cards'],['location','Locație'],['country','Țară',{RO:'România',HU:'Ungaria',AT:'Austria',DE:'Germania',BG:'Bulgaria',IT:'Italia',FR:'Franța',ES:'Spania',NL:'Olanda',BE:'Belgia',PL:'Polonia',CZ:'Cehia',SK:'Slovacia',SI:'Slovenia',HR:'Croația',RS:'Serbia',MD:'Moldova',TR:'Turcia',GR:'Grecia',CH:'Elveția',GB:'Marea Britanie',DK:'Danemarca',SE:'Suedia',LU:'Luxemburg'}],['liters','Litri','number',1],['unit_price','Preț pe litru','number',1],...money,['odometer_km','Kilometraj','number',1],['is_full_tank','Plin complet',{true:'Da',false:'Nu'}]]],
 expenses:['Cheltuieli',[['spent_on','Data','date',1],truck,['category','Categorie',{toll:'Taxe de drum',parking:'Parcare',insurance:'Asigurare',tyres:'Anvelope',other:'Altele (inclusiv AdBlue)'}],['amount','Suma','number',1],...money,['description','Descriere']]],
 maintenance_records:['Service',[['performed_on','Data','date',1],[...truck,1],['category','Tip',{oil:'Schimb ulei',filters:'Filtre',brakes:'Frâne',tyres:'Anvelope',periodic:'Revizie',repair:'Reparație',inspection:'Inspecție'}],['description','Lucrare','text',1],['workshop','Service'],['odometer_km','Kilometraj','number'],['cost','Cost','number',1],...money,['next_due_km','Următoarea la km','number'],['next_due_on','Următoarea la data','date']]],
@@ -88,8 +91,10 @@ function list(){
   $('#list').innerHTML=D[view].filter(r=>F.map(f=>show(f,r[f[0]])).join(' ').toLowerCase().includes(q.toLowerCase())).map(r=>`<div class="c">${F.map(f=>`${f[1]}: <b>${esc(show(f,r[f[0]]))}</b>`).join('<br>')}<div class="r">${can()?`<button data-a="edit" data-id="${r.id}">Modifică</button>`:''}${member.role==='admin'?`<button data-a="del" data-id="${r.id}">Șterge</button>`:''}</div></div>`).join('')||'<p>Nicio înregistrare.</p>';
 }
 function render(){
-  $('#nav').innerHTML=[['dash','Panou'],...Object.entries(T).map(([k,v])=>[k,v[0]])].map(([k,l])=>`<button data-v="${k}" class="${view===k?'on':''}">${l}</button>`).join('');
+  $('#nav').innerHTML=[['dash','Panou'],...Object.entries(T).map(([k,v])=>[k,v[0]]),['rep','Rapoarte'],['imp','Import']].map(([k,l])=>`<button data-v="${k}" class="${view===k?'on':''}">${l}</button>`).join('');
   if(view==='dash')return $('#app').innerHTML=dash();
+  if(view==='rep')return repView();
+  if(view==='imp')return impView();
   $('#app').innerHTML=`<h2>${T[view][0]}</h2>${can()?'<button class="p" data-a="new">Adaugă</button>':''}${edit?`<form class="c" id="rec">${T[view][1].map(input).join('')}<button class="p">Salvează</button><button type="button" data-a="cancel">Renunță</button></form>`:''}<input id="q" placeholder="Caută" value="${esc(q)}"><div id="list"></div>`;
   list();
 }
@@ -134,6 +139,72 @@ document.addEventListener('click',async e=>{
   render();if(edit)$('#rec').scrollIntoView();
 });
 document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;list()}});
+const R={type:'fuel_transactions',from:'',to:'',truck:'',driver:''};
+const opts=(a,v)=>a.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('');
+const rows=(t,all)=>[...(all?[['',all]]:[]),...D[t].map(r=>[r.id,label(t,r.id)])];
+const extra={v_consumption:['Consum',[['full_at','Data','datetime-local'],truck,['km','Km'],['liters','Litri'],['l_per_100km','L/100 km']]],v_truck_monthly:['Profitabilitate lunară',[['month','Luna'],truck,['fuel_eur','Motorină EUR'],['maintenance_eur','Service EUR'],['other_eur','Alte EUR'],['revenue_eur','Venit EUR'],['profit_eur','Profit EUR']]]};
+function report(){
+  const [title,F]=extra[R.type]||T[R.type];
+  const data=D[R.type].filter(r=>{
+    const at=r.occurred_at||r.full_at||r.spent_on||r.performed_on||r.earned_on||r.expires_on||r.month;
+    const day=at?new Date(at).toLocaleDateString('sv-SE'):'';
+    const tid=R.type==='trucks'?r.id:r.truck_id,did=R.type==='drivers'?r.id:r.driver_id;
+    return(!day||((!R.from||day>=R.from)&&(!R.to||day<=R.to)))&&(!R.truck||tid===R.truck)&&(!R.driver||did===R.driver);
+  });
+  return{title,table:[F.map(f=>f[1]),...data.map(r=>F.map(f=>show(f,r[f[0]])))]};
+}
+function repView(){
+  const types=[...Object.entries(T),...Object.entries(extra)].map(([k,v])=>[k,v[0]]);
+  const {title,table}=report();
+  $('#app').innerHTML=`<div class="c np"><label>Raport<select id="r_type">${opts(types,R.type)}</select></label><label>De la<input type="date" id="r_from" value="${R.from}"></label><label>Până la<input type="date" id="r_to" value="${R.to}"></label><label>Camion<select id="r_truck">${opts(rows('trucks','Toate'),R.truck)}</select></label><label>Șofer<select id="r_driver">${opts(rows('drivers','Toți'),R.driver)}</select></label><button class="p" id="xlsx">Descarcă Excel</button><button id="pdf">PDF / Tipărire</button></div>
+  <h2>${esc(member.companies.name)}: ${title}</h2><p>${R.from||'început'} – ${R.to||'prezent'}, ${table.length-1} rânduri</p><div style="overflow-x:auto"><table>${table.map((r,i)=>`<tr>${r.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>`;
+}
+let sheet=null;
+const IMP=[['date','Data (și ora)','datum|date|data'],['time','Ora (dacă e separată)','uhrzeit|zeit|time|^ora'],['liters','Litri','menge|liter|litri|quantity'],['total','Valoare totală','brutto|betrag|total|amount|valoare'],['km','Kilometraj','km|odometer|kilomet'],['place','Locație','station|ort|place|locat'],['product','Produs','produkt|product|produs|artikel'],['ref','Nr. tranzacție','beleg|receipt|transaction|tranzac']];
+function impView(){
+  const head=sheet?sheet[0].map((h,i)=>[String(i),String(h)]):[];
+  $('#app').innerHTML=`<h2>Import alimentări</h2><div class="c">Alege fișierul Excel sau CSV exportat de la furnizor.<input type="file" id="file" accept=".xlsx,.xls,.csv"></div>${sheet?`<div class="c">${IMP.map(([k,l,re])=>`<label>${l}<select id="m_${k}">${opts([['','—'],...head],(head.find(h=>new RegExp(re,'i').test(h[1]))||[''])[0])}</select></label>`).join('')}
+  <label>Camion<select id="m_truck">${opts(rows('trucks'),'')}</select></label><label>Card<select id="m_card">${opts(rows('fuel_cards','—'),'')}</select></label><label>Monedă<select id="m_cur">${opts([['EUR','EUR'],['RON','RON']],'EUR')}</select></label><label>Curs RON în EUR (doar pentru RON)<input id="m_fx" type="number" step="any"></label><label>Țară (cod)<input id="m_country" value="DE" maxlength="2"></label><button class="p" id="doimp">Importă ${sheet.length-1} rânduri</button></div>`:''}`;
+}
+const toNum=x=>typeof x==='number'?x:+String(x??'').replace(/[^\d.,-]/g,'').replace(/\.(?=.*,)/g,'').replace(',','.');
+function toDate(d,t){
+  let x;
+  if(d instanceof Date)x=new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes());
+  else{const m=String(d).match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})(.*)$/);x=m?new Date(+m[3],m[2]-1,+m[1]):new Date(d);if(m&&!t)t=m[4]}
+  const h=t instanceof Date?[0,t.getUTCHours(),t.getUTCMinutes()]:String(t??'').match(/(\d{1,2}):(\d{2})/);
+  if(h)x.setHours(+h[1],+h[2]);
+  return x;
+}
+async function doImport(){
+  const g=k=>$('#m_'+k).value,card=D.fuel_cards.find(c=>c.id===g('card')),cur=g('cur'),fx=cur==='EUR'?1:+g('fx');
+  if(!g('truck')||!g('date')||!g('liters')||!g('total'))return say('Alegeți camionul, data, litrii și valoarea.');
+  if(!(fx>0))return say('Introduceți cursul.');
+  $('#doimp').disabled=true;
+  let ok=0,dup=0,bad=0;
+  for(const r of sheet.slice(1)){
+    const c=k=>g(k)===''?'':r[+g(k)];
+    const at=toDate(c('date'),c('time')),liters=toNum(c('liters')),total=toNum(c('total')),p=String(c('product'));
+    if(!(liters>0&&total>0)||isNaN(at)||(p&&!/diesel|motorin|gazol|adblue|ad blue/i.test(p))){bad++;continue}
+    const res=await db.from('fuel_transactions').insert({company_id:member.company_id,truck_id:g('truck'),card_id:card?.id||null,driver_id:card?.driver_id||null,provider:card?.provider||'other',source:'import',product:/ad ?blue/i.test(p)?'adblue':'diesel',external_id:String(c('ref')||'')+'|'+at.toISOString()+'|'+liters,occurred_at:at.toISOString(),location:String(c('place')||'')||null,country:g('country').toUpperCase()||null,liters,unit_price:Math.round(total/liters*1e4)/1e4,total_amount:total,currency:cur,fx_rate:fx,odometer_km:toNum(c('km'))>0?Math.round(toNum(c('km'))):null});
+    if(!res.error)ok++;else if(res.error.code==='23505')dup++;else{bad++;say(res.error.message)}
+  }
+  sheet=null;await load();say(`Import: ${ok} adăugate, ${dup} deja existente, ${bad} respinse.`);
+}
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id.startsWith('r_')){R[t.id.slice(2)]=t.value;repView()}
+  if(t.id==='file'&&t.files[0]){
+    const wb=XLSX.read(await t.files[0].arrayBuffer(),{cellDates:true,raw:true});
+    sheet=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',blankrows:false});
+    impView();
+  }
+});
+document.addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='pdf')window.print();
+  if(id==='xlsx'){const{title,table}=report(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(table),'Raport');XLSX.writeFile(wb,`fleetcontrol-${title}.xlsx`)}
+  if(id==='doimp')doImport();
+});
 load();
 </script>
 </body>
