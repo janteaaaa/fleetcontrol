@@ -85,9 +85,22 @@ const I={dash:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',trucks:'M2 6h12v10H2zM14 10h4l4 4v
 const ico=k=>`<svg viewBox="0 0 24 24"><path d="${I[k]}"/></svg>`;
 const pages=()=>[['dash','Panou'],...Object.entries(T).map(([k,v])=>[k,v[0]]),['rep','Rapoarte'],['imp','Import']];
 const label=(t,id)=>{const r=(D[t]||[]).find(x=>x.id===id);return r?r.plate||r.full_name||r.identifier:'—'};
-const can=()=>({admin:1,fleet_manager:view!=='revenues',accountant:['fuel_transactions','expenses','revenues'].includes(view)}[member.role]);
+const can=()=>({admin:1,fleet_manager:view!=='revenues',accountant:['fuel_transactions','expenses','revenues'].includes(view),driver:view==='fuel_transactions'}[member.role]);
 const fail=e=>say(e.code==='23505'?'Există deja o înregistrare identică.':e.code==='23503'?'Există date asociate, nu se poate șterge.':'Eroare: '+e.message);
 
+// citește toate rândurile, în pagini de 1000
+async function all(n){
+  const keys={v_consumption:['truck_id','full_at'],v_truck_monthly:['truck_id','month'],v_truck_odometer:['truck_id']}[n]||['id'];
+  let data=[];
+  for(;;){
+    let query=db.from(n).select('*').eq('company_id',member.company_id);
+    keys.forEach(k=>query=query.order(k));
+    const r=await query.range(data.length,data.length+999);
+    if(r.error)return r;
+    data=data.concat(r.data);
+    if(r.data.length<1000)return{data};
+  }
+}
 async function load(){
   const {data:{session}}=await db.auth.getSession();
   user=session?.user;member=null;$('header').hidden=!user;$('#nav').innerHTML='';
@@ -99,7 +112,7 @@ async function load(){
   if(!member)return $('#app').innerHTML=`<form class="c" id="company"><h2>Firma ta</h2><input name="name" minlength="2" placeholder="Numele firmei" required><button class="p">Creează firma</button></form>`;
   if(['admin','fleet_manager'].includes(member.role)){const r=await db.rpc('refresh_alerts',{p_company:member.company_id});if(r.error)fail(r.error)}
   const names=[...Object.keys(T),'alerts','v_consumption','v_truck_monthly','v_truck_odometer','odometer_readings'];
-  const res=await Promise.all(names.map(n=>db.from(n).select('*').eq('company_id',member.company_id)));
+  const res=await Promise.all(names.map(all));
   res.forEach((r,i)=>{if(r.error)fail(r.error);D[names[i]]=r.data||[]});
   render();
 }
@@ -132,7 +145,7 @@ function input([c,l,t='text',req]){
 }
 function list(){
   const F=T[view][1];
-  $('#list').innerHTML=D[view].filter(r=>F.map(f=>show(f,r[f[0]])).join(' ').toLowerCase().includes(q.toLowerCase())).map(r=>`<div class="c"><h3>${esc(show(F[0],r[F[0][0]]))}</h3><dl>${F.slice(1).map(f=>`<div><dt>${f[1]}</dt><dd>${esc(show(f,r[f[0]]))}</dd></div>`).join('')}</dl><div class="r">${view==='trucks'?`<button class="p" data-p="${r.id}">Fișa</button>`:''}${can()?`<button data-a="edit" data-id="${r.id}">Modifică</button>`:''}${member.role==='admin'?`<button data-a="del" data-id="${r.id}">Șterge</button>`:''}</div></div>`).join('')||'<p>Nicio înregistrare.</p>';
+  $('#list').innerHTML=D[view].filter(r=>F.map(f=>show(f,r[f[0]])).join(' ').toLowerCase().includes(q.toLowerCase())).map(r=>`<div class="c"><h3>${esc(show(F[0],r[F[0][0]]))}</h3><dl>${F.slice(1).map(f=>`<div><dt>${f[1]}</dt><dd>${esc(show(f,r[f[0]]))}</dd></div>`).join('')}</dl><div class="r">${view==='trucks'?`<button class="p" data-p="${r.id}">Fișa</button>`:''}${can()&&member.role!=='driver'?`<button data-a="edit" data-id="${r.id}">Modifică</button>`:''}${member.role==='admin'?`<button data-a="del" data-id="${r.id}">Șterge</button>`:''}</div></div>`).join('')||'<p>Nicio înregistrare.</p>';
 }
 function render(){
   const main=['dash','trucks','fuel_transactions','documents'];
