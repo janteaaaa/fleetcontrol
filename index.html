@@ -81,9 +81,9 @@ maintenance_records:['Service',[['performed_on','Data','date',1],[...truck,1],['
 documents:['Documente',[['type','Tip',{rca:'RCA',casco:'CASCO',itp:'ITP',rovinieta:'Rovinietă',company_license:'Licență',truck_document:'Document camion',driver_license:'Permis',certificate:'Atestat',other:'Altul'}],['number','Număr'],['expires_on','Expiră la','date',1],truck,driver]],
 revenues:['Venituri',[['earned_on','Data','date',1],[...truck,1],['amount','Suma','number',1],...money,['description','Descriere']]]};
 let user,member,D={},view='dash',edit=null,q='';
-const I={dash:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',trucks:'M2 6h12v10H2zM14 10h4l4 4v2h-8M6 19a2 2 0 100-.1M17 19a2 2 0 100-.1',drivers:'M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-8 16-8 16 0',fuel_cards:'M3 5h18v14H3zM3 10h18',fuel_transactions:'M4 21V3h10v18M2 21h14M7 7h4M14 10h3v8h3V8l-3-3',expenses:'M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8',maintenance_records:'M14 6a5 5 0 00-6 6l-5 6 3 3 6-5a5 5 0 006-6l-3 3-3-3z',documents:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',revenues:'M12 3v18M17 7c-2-3-10-2-10 2s10 2 10 6-8 5-10 2',rep:'M4 20V10M10 20V4M16 20v-7M22 20H2',imp:'M12 3v12M7 10l5 5 5-5M4 21h16',menu:'M4 6h16M4 12h16M4 18h16'};
+const I={profile:'M4 21V4h10v17M14 9h6v12M2 21h20M7 8h4M7 12h4M7 16h4',dash:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',trucks:'M2 6h12v10H2zM14 10h4l4 4v2h-8M6 19a2 2 0 100-.1M17 19a2 2 0 100-.1',drivers:'M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-8 16-8 16 0',fuel_cards:'M3 5h18v14H3zM3 10h18',fuel_transactions:'M4 21V3h10v18M2 21h14M7 7h4M14 10h3v8h3V8l-3-3',expenses:'M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8',maintenance_records:'M14 6a5 5 0 00-6 6l-5 6 3 3 6-5a5 5 0 006-6l-3 3-3-3z',documents:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',revenues:'M12 3v18M17 7c-2-3-10-2-10 2s10 2 10 6-8 5-10 2',rep:'M4 20V10M10 20V4M16 20v-7M22 20H2',imp:'M12 3v12M7 10l5 5 5-5M4 21h16',menu:'M4 6h16M4 12h16M4 18h16'};
 const ico=k=>`<svg viewBox="0 0 24 24"><path d="${I[k]}"/></svg>`;
-const pages=()=>[['dash','Panou'],...Object.entries(T).map(([k,v])=>[k,v[0]]),['rep','Rapoarte'],['imp','Import']];
+const pages=()=>[['dash','Panou'],...Object.entries(T).map(([k,v])=>[k,v[0]]),['rep','Rapoarte'],['imp','Import'],['profile','Firma']];
 const label=(t,id)=>{const r=(D[t]||[]).find(x=>x.id===id);return r?r.plate||r.full_name||r.identifier:'—'};
 const can=()=>({admin:1,fleet_manager:view!=='revenues',accountant:['fuel_transactions','expenses','revenues'].includes(view),driver:view==='fuel_transactions'}[member.role]);
 const fail=e=>say(e.code==='23505'?'Există deja o înregistrare identică.':e.code==='23503'?'Există date asociate, nu se poate șterge.':'Eroare: '+e.message);
@@ -101,12 +101,17 @@ async function all(n){
     if(r.data.length<1000)return{data};
   }
 }
+function profileView(){
+  const c=member.companies,admin=member.role==='admin';
+  const field=([k,l,type])=>`<label>${l}<input name="${k}" type="${type||'text'}" value="${esc(c[k])}" ${k==='name'?'required minlength="2"':''} ${admin?'':'disabled'}></label>`;
+  $('#app').innerHTML=`<h2>Firma</h2><form class="c" id="profile">${[['name','Numele firmei'],['cui','CUI'],['address','Adresă'],['phone','Telefon','tel'],['contact_email','Email de contact','email']].map(field).join('')}${admin?'<button class="p">Salvează</button>':'<small>Doar administratorul poate modifica datele.</small>'}</form>`;
+}
 async function load(){
   const {data:{session}}=await db.auth.getSession();
   user=session?.user;member=null;$('header').hidden=!user;$('#nav').innerHTML='';
   if(recovering&&user)return $('#app').innerHTML=`<form class="c" id="newpass"><h3>Parolă nouă</h3><input name="password" type="password" minlength="8" autocomplete="new-password" required><button class="p">Salvează parola</button></form>`;
   if(!user)return $('#app').innerHTML=`<div class="hero">${ico('trucks')}<h1>FLEETCONTROL</h1>Toată flota ta într-un singur loc.<br>Alimentări, costuri, service și documente.</div><form class="c" id="auth"><h3>Intră în contul firmei</h3><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Parolă<input name="password" type="password" minlength="8" required></label><button class="p" value="in">Intră în cont</button><button value="up">Creează cont nou</button><button type="button" id="forgot">Am uitat parola</button></form>`;
-  const m=await db.from('memberships').select('company_id,role,companies(name)').eq('user_id',user.id).limit(1);
+  const m=await db.from('memberships').select('company_id,role,companies(*)').eq('user_id',user.id).limit(1);
   if(m.error)return fail(m.error);
   member=m.data[0];
   if(!member)return $('#app').innerHTML=`<form class="c" id="company"><h2>Firma ta</h2><input name="name" minlength="2" placeholder="Numele firmei" required><button class="p">Creează firma</button></form>`;
@@ -154,6 +159,7 @@ function render(){
   scrollTo(0,0);
   if(view==='dash')return $('#app').innerHTML=dash();
   if(view==='truck')return truckView();
+  if(view==='profile')return profileView();
   if(view==='rep')return repView();
   if(view==='imp')return impView();
   $('#app').innerHTML=`<h2>${T[view][0]}</h2>${can()?'<button class="p" data-a="new">Adaugă</button>':''}${edit?`<form class="c" id="rec">${T[view][1].map(input).join('')}<button class="p">Salvează</button><button type="button" data-a="cancel">Renunță</button></form>`:''}<input id="q" placeholder="Caută" value="${esc(q)}"><div id="list"></div>`;
@@ -170,6 +176,9 @@ document.addEventListener('submit',async e=>{
     else r=await db.auth.signInWithPassword(v);
   }else if(f.id==='newpass'){r=await db.auth.updateUser({password:v.password});if(!r.error){recovering=false;say('Parola a fost schimbată.')}
   }else if(f.id==='odo'){r=await db.from('odometer_readings').insert({company_id:member.company_id,truck_id:pid,km:+v.km});
+  }else if(f.id==='profile'){r=await db.from('companies').update(v).eq('id',member.company_id).select();
+    if(!r.error&&!r.data.length)r.error={message:'doar administratorul poate modifica firma'};
+    if(!r.error)say('Profilul firmei a fost salvat.');
   }else if(f.id==='company')r=await db.rpc('create_company',{p_name:v.name});
   else{
     if('currency' in v){
