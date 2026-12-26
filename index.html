@@ -69,21 +69,218 @@ svg.chart{width:100%;height:auto;stroke:none}.chart .ln{fill:none;stroke:#f2a516
 .lg{display:flex;gap:18px;align-items:center}.lg div{display:flex;flex-direction:column;gap:6px}.lg span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px}
 .cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}.cars .car{margin:0}
 .empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 16px;color:var(--mut);text-align:center}.empty svg{width:48px;height:48px;opacity:.6}.empty b{color:var(--ink)}
+.lang{width:auto;margin:0;padding:7px 8px;background:none;color:inherit;border-color:#ffffff40;font-weight:700}.lang option{color:#000}.hero .lang{float:right}
 </style>
 </head>
 <body>
-<header hidden><b>FLEET<span>CONTROL</span></b><button id="out">Ieșire</button></header>
+<header hidden><b>FLEET<span>CONTROL</span></b><span style="display:flex;gap:8px;align-items:center"><select class="lang"><option value="ro">RO</option><option value="en">EN</option><option value="de">DE</option></select><button id="out">Ieșire</button></span></header>
 <nav id="nav"></nav>
 <main><div id="msg"></div><div id="app"><div class="sk" style="height:96px"></div><div class="sk" style="height:150px"></div><div class="sk" style="height:150px"></div></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
+let LANG='ro';try{LANG=localStorage.getItem('fc-lang')||'ro'}catch(e){}
+let LOC={ro:'ro-RO',en:'en-GB',de:'de-DE'}[LANG];
+const DICT=`Panou|Dashboard|Übersicht
+Camioane|Trucks|Lkw
+Șoferi|Drivers|Fahrer
+Carduri|Cards|Karten
+Alimentări|Fuel|Tankungen
+Cheltuieli|Expenses|Ausgaben
+=Service|Service|Werkstatt
+Documente|Documents|Dokumente
+Venituri|Revenue|Einnahmen
+Rapoarte|Reports|Berichte
+=Firma|Company|Firma
+Meniu|Menu|Menü
+Ieșire|Log out|Abmelden
+Bună ziua|Hello|Guten Tag
+Bună, |Hello, |Hallo, 
+Cheltuieli în luna aceasta|Expenses this month|Ausgaben diesen Monat
+față de luna trecută|vs last month|zum Vormonat
++ Alimentare|+ Fuel|+ Tanken
++ Cheltuială|+ Expense|+ Ausgabe
++ Document|+ Document|+ Dokument
++ Service|+ Service|+ Werkstatt
+Camioane active|Active trucks|Aktive Lkw
+Consum L/100 km|Consumption L/100 km|Verbrauch l/100 km
+Km la bord|Odometer km|Kilometerstand
+Profit total|Total profit|Gesamtgewinn
+Motorină pe km|Fuel per km|Diesel pro km
+Cheltuieli, ultimele 6 luni|Expenses, last 6 months|Ausgaben, letzte 6 Monate
+Unde se duc banii|Where the money goes|Wohin das Geld fließt
+=Motorină|Diesel|Diesel
+=Altele|Other|Sonstiges
+=Alerte|Alerts|Warnungen
+Totul este în regulă.|Everything is fine.|Alles in Ordnung.
+Garajul tău|Your garage|Deine Garage
+Cost pe camion|Cost per truck|Kosten pro Lkw
+Consum pe camion (L/100 km)|Consumption per truck (L/100 km)|Verbrauch pro Lkw (l/100 km)
+Adaugă primul camion din Meniu.|Add your first truck from the Menu.|Füge deinen ersten Lkw im Menü hinzu.
+Fără alerte|No alerts|Keine Warnungen
+fără kilometraj|no odometer|ohne Kilometerstand
+Scor de stare (orientativ)|Health score (approx.)|Zustandswert (ca.)
+Cost total|Total cost|Gesamtkosten
+Consum real / estimat|Real / estimated consumption|Verbrauch real / geschätzt
+Actualizează kilometrajul|Update odometer|Kilometerstand aktualisieren
+Istoric kilometraj|Odometer history|Kilometerhistorie
+Km de la bord|Odometer reading|Kilometerstand
+Intră în contul firmei|Log in to your company account|Melde dich bei deiner Firma an
+=Cont|Account|Konto
+Parolă nouă|New password|Neues Passwort
+Salvează parola|Save password|Passwort speichern
+=Parolă|Password|Passwort
+Intră în cont|Log in|Anmelden
+Creează cont nou|Create new account|Neues Konto erstellen
+Am uitat parola|Forgot password|Passwort vergessen
+Toată flota ta într-un singur loc.|Your whole fleet in one place.|Deine ganze Flotte an einem Ort.
+Alimentări, costuri, service și documente.|Fuel, costs, service and documents.|Tanken, Kosten, Service und Dokumente.
+Firma ta|Your company|Deine Firma
+Numele firmei|Company name|Firmenname
+Creează firma|Create company|Firma erstellen
+=Adaugă|Add|Hinzufügen
+Adaugă|Add|Hinzufügen
+Modifică|Edit|Bearbeiten
+Șterge|Delete|Löschen
+Salvează|Save|Speichern
+Renunță|Cancel|Abbrechen
+Înapoi|Back|Zurück
+Caută|Search|Suchen
+=Fișa|Details|Details
+Camion alocat|Assigned truck|Zugewiesener Lkw
+Fără camion|No truck|Kein Lkw
+Nimic aici încă|Nothing here yet|Noch nichts hier
+Apasă „Adaugă” ca să începi.|Press “Add” to get started.|Tippe auf „Hinzufügen“, um zu starten.
+Nicio înregistrare.|No records.|Keine Einträge.
+=Activ|Active|Aktiv
+În service|In service|In der Werkstatt
+=Inactiv|Inactive|Inaktiv
+=Blocat|Blocked|Gesperrt
+=Da|Yes|Ja
+=Nu|No|Nein
+Număr de înmatriculare|Licence plate|Kennzeichen
+=Marcă|Make|Marke
+=An|Year|Baujahr
+Serie VIN (17 caractere)|VIN (17 characters)|Fahrgestellnummer (17 Zeichen)
+Rezervor (L)|Tank (L)|Tank (l)
+Consum estimat (L/100 km)|Estimated consumption (L/100 km)|Geschätzter Verbrauch (l/100 km)
+Nume și prenume|Full name|Name
+=Telefon|Phone|Telefon
+Număr permis|Licence number|Führerscheinnummer
+=Furnizor|Provider|Anbieter
+=Altul|Other|Andere
+Identificator (fără PIN)|Identifier (no PIN)|Kennung (ohne PIN)
+=Camion|Truck|Lkw
+=Șofer|Driver|Fahrer
+=Card|Card|Karte
+Data și ora|Date and time|Datum und Uhrzeit
+=Locație|Location|Ort
+=Țară|Country|Land
+=Litri|Litres|Liter
+Preț pe litru (se poate completa mai târziu)|Price per litre (can be added later)|Preis pro Liter (kann später ergänzt werden)
+=Monedă|Currency|Währung
+Curs: 1 RON în EUR (doar pentru RON)|Rate: 1 RON in EUR (RON only)|Kurs: 1 RON in EUR (nur für RON)
+=Kilometraj|Odometer|Kilometerstand
+Plin complet|Full tank|Volltankung
+=România|Romania|Rumänien
+=Ungaria|Hungary|Ungarn
+=Austria|Austria|Österreich
+=Germania|Germany|Deutschland
+=Bulgaria|Bulgaria|Bulgarien
+=Italia|Italy|Italien
+=Franța|France|Frankreich
+=Spania|Spain|Spanien
+=Olanda|Netherlands|Niederlande
+=Belgia|Belgium|Belgien
+=Polonia|Poland|Polen
+=Cehia|Czechia|Tschechien
+=Data|Date|Datum
+=Categorie|Category|Kategorie
+Taxe de drum|Road tolls|Maut
+=Parcare|Parking|Parken
+=Asigurare|Insurance|Versicherung
+=Anvelope|Tyres|Reifen
+Altele (inclusiv AdBlue)|Other (incl. AdBlue)|Sonstiges (inkl. AdBlue)
+=Suma|Amount|Betrag
+=Descriere|Description|Beschreibung
+=Tip|Type|Typ
+Schimb ulei|Oil change|Ölwechsel
+=Filtre|Filters|Filter
+=Frâne|Brakes|Bremsen
+=Revizie|Periodic service|Wartung
+=Reparație|Repair|Reparatur
+=Inspecție|Inspection|Prüfung
+=Lucrare|Work done|Arbeiten
+Următoarea la km|Next at km|Nächste bei km
+Următoarea la data|Next on date|Nächste am
+=Cost|Cost|Kosten
+=Număr|Number|Nummer
+Expiră la|Expires on|Läuft ab am
+=Rovinietă|Road vignette|Vignette
+=Licență|Licence|Lizenz
+Document camion|Truck document|Lkw-Dokument
+=Permis|Driving licence|Führerschein
+=Atestat|Certificate|Zertifikat
+expirat|expired|abgelaufen
+expiră în|expires in|läuft ab in
+expiră|expires|läuft ab
+peste |in |in 
+zile|days|Tage
+=Raport|Report|Bericht
+=De la|From|Von
+Până la|To|Bis
+=Toate|All|Alle
+=Toți|All|Alle
+Descarcă Excel|Download Excel|Excel herunterladen
+PDF / Tipărire|PDF / Print|PDF / Drucken
+rânduri|rows|Zeilen
+=Consum|Consumption|Verbrauch
+Profitabilitate lunară|Monthly profitability|Monatliche Rentabilität
+Import alimentări|Import fuel records|Tankungen importieren
+Alege fișierul Excel sau CSV exportat de la furnizor.|Choose the Excel or CSV file exported by your provider.|Wähle die vom Anbieter exportierte Excel- oder CSV-Datei.
+=Adresă|Address|Adresse
+=CUI|VAT ID|USt-IdNr.
+Email de contact|Contact email|Kontakt-E-Mail
+=Echipa|Team|Team
+Invitații în așteptare|Pending invitations|Ausstehende Einladungen
+Nicio invitație.|No invitations.|Keine Einladungen.
+Invită un coleg|Invite a colleague|Kollegen einladen
+Trimite invitația|Send invitation|Einladung senden
+Scoate din firmă|Remove from company|Aus der Firma entfernen
+=Anulează|Cancel|Abbrechen
+=Contabil|Accountant|Buchhalter
+(tu)|(you)|(du)
+Am alimentat|I refuelled|Ich habe getankt
+=Kilometrajul|The odometer|Der Kilometerstand
+Documentele mele|My documents|Meine Dokumente
+Ultimele alimentări|Latest refuels|Letzte Tankungen
+Câți litri?|How many litres?|Wie viele Liter?
+Kilometrajul de la bord|Odometer reading|Kilometerstand im Fahrzeug
+Ai făcut plinul complet?|Was it a full tank?|Hast du voll getankt?
+Unde? (nu e obligatoriu)|Where? (optional)|Wo? (optional)
+Gata, am salvat!|Done, saved!|Fertig, gespeichert!
+Cât arată kilometrajul acum?|What does the odometer show now?|Was zeigt der Kilometerstand jetzt?
+Nu ai un camion alocat încă. Anunță șeful.|You have no truck assigned yet. Tell your manager.|Dir ist noch kein Lkw zugewiesen. Sag es deinem Chef.
+Nu ai documente introduse.|You have no documents.|Du hast keine Dokumente.
+Nimic încă.|Nothing yet.|Noch nichts.
+litri|litres|Liter
+ultimul:|last:|zuletzt:
+Rolul a fost schimbat.|Role changed.|Rolle geändert.
+Profilul firmei a fost salvat.|Company profile saved.|Firmenprofil gespeichert.`.split('\n').map(l=>{const[a,en,de]=l.split('|'),ex=a[0]==='=';return{ro:ex?a.slice(1):a,en,de,ex}}).sort((a,b)=>b.ro.length-a.ro.length);
+function tr(s){if(LANG==='ro'||!s.trim())return s;const k=s.trim();
+  for(const d of DICT){if(d.ex){if(k===d.ro)return s.replace(k,d[LANG])}else if(s.includes(d.ro))s=s.split(d.ro).join(d[LANG])}
+  if(LANG==='de')s=s.replace(/\bin (\d+) Tage\b/g,'in $1 Tagen');
+  return s}
+function localize(root){if(LANG==='ro')return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),a=[];let n;while(n=w.nextNode())a.push(n);
+  a.forEach(n=>{const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v});
+  root.querySelectorAll('[placeholder]').forEach(e=>{const v=tr(e.placeholder);if(v!==e.placeholder)e.placeholder=v})}
+document.documentElement.lang=LANG;
 let recovering=location.hash.includes('type=recovery'),pid=null;
 const db=supabase.createClient('https://zlooflplxfwwddaauckq.supabase.co','sb_publishable_EP7vB5gbXZNQrtvbMQw7lA_dXAnQiMN');
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const say=t=>{const m=$('#msg');m.textContent=t||'';m.classList.toggle('show',!!t);clearTimeout(say.t);if(t)say.t=setTimeout(()=>{m.textContent='';m.classList.remove('show')},5000)};
-const num=(v,d=0)=>(+v||0).toLocaleString('ro-RO',{maximumFractionDigits:d});
+const num=(v,d=0)=>(+v||0).toLocaleString(LOC,{maximumFractionDigits:d});
 const eur=v=>num(v,2)+' EUR';
 const money=[['currency','Monedă',{EUR:'EUR',RON:'RON'}],['fx_rate','Curs: 1 RON în EUR (doar pentru RON)','number']];
 const truck=['truck_id','Camion','@trucks'],driver=['driver_id','Șofer','@drivers'];
@@ -92,7 +289,7 @@ const T={
 trucks:['Camioane',[['plate','Număr de înmatriculare','text',1],['make','Marcă','text',1],['model','Model'],['year','An','number'],['vin','Serie VIN (17 caractere)'],['tank_liters','Rezervor (L)','number'],['est_l_per_100km','Consum estimat (L/100 km)','number'],['status','Status',{active:'Activ',service:'În service',inactive:'Inactiv'}]]],
 drivers:['Șoferi',[['full_name','Nume și prenume','text',1],['phone','Telefon','tel'],['license_number','Număr permis'],['active','Activ',{true:'Da',false:'Nu'}]]],
 fuel_cards:['Carduri',[['provider','Furnizor',{dkv:'DKV',uta:'UTA',eurowag:'Eurowag',shell:'Shell',edc:'EDC',other:'Altul'}],['identifier','Identificator (fără PIN)','text',1],truck,driver,['active','Activ',{true:'Da',false:'Blocat'}]]],
-fuel_transactions:['Alimentări',[['occurred_at','Data și ora','datetime-local',1],[...truck,1],driver,['card_id','Card','@fuel_cards'],['location','Locație'],['country','Țară',{RO:'România',HU:'Ungaria',AT:'Austria',DE:'Germania',BG:'Bulgaria',IT:'Italia',FR:'Franța',ES:'Spania',NL:'Olanda',BE:'Belgia',PL:'Polonia',CZ:'Cehia',SK:'Slovacia',SI:'Slovenia',HR:'Croația',RS:'Serbia',MD:'Moldova',TR:'Turcia',GR:'Grecia',CH:'Elveția',GB:'Marea Britanie',DK:'Danemarca',SE:'Suedia',LU:'Luxemburg'}],['liters','Litri','number',1],['unit_price','Preț pe litru','number',1],...money,['odometer_km','Kilometraj','number',1],['is_full_tank','Plin complet',{true:'Da',false:'Nu'}]]],
+fuel_transactions:['Alimentări',[['occurred_at','Data și ora','datetime-local',1],[...truck,1],driver,['card_id','Card','@fuel_cards'],['location','Locație'],['country','Țară',{RO:'România',HU:'Ungaria',AT:'Austria',DE:'Germania',BG:'Bulgaria',IT:'Italia',FR:'Franța',ES:'Spania',NL:'Olanda',BE:'Belgia',PL:'Polonia',CZ:'Cehia',SK:'Slovacia',SI:'Slovenia',HR:'Croația',RS:'Serbia',MD:'Moldova',TR:'Turcia',GR:'Grecia',CH:'Elveția',GB:'Marea Britanie',DK:'Danemarca',SE:'Suedia',LU:'Luxemburg'}],['liters','Litri','number',1],['unit_price','Preț pe litru (se poate completa mai târziu)','number'],...money,['odometer_km','Kilometraj','number',1],['is_full_tank','Plin complet',{true:'Da',false:'Nu'}]]],
 expenses:['Cheltuieli',[['spent_on','Data','date',1],truck,['category','Categorie',{toll:'Taxe de drum',parking:'Parcare',insurance:'Asigurare',tyres:'Anvelope',other:'Altele (inclusiv AdBlue)'}],['amount','Suma','number',1],...money,['description','Descriere']]],
 maintenance_records:['Service',[['performed_on','Data','date',1],[...truck,1],['category','Tip',{oil:'Schimb ulei',filters:'Filtre',brakes:'Frâne',tyres:'Anvelope',periodic:'Revizie',repair:'Reparație',inspection:'Inspecție'}],['description','Lucrare','text',1],['workshop','Service'],['odometer_km','Kilometraj','number'],['cost','Cost','number',1],...money,['next_due_km','Următoarea la km','number'],['next_due_on','Următoarea la data','date']]],
 documents:['Documente',[['type','Tip',{rca:'RCA',casco:'CASCO',itp:'ITP',rovinieta:'Rovinietă',company_license:'Licență',truck_document:'Document camion',driver_license:'Permis',certificate:'Atestat',other:'Altul'}],['number','Număr'],['expires_on','Expiră la','date',1],truck,driver]],
@@ -131,15 +328,15 @@ function driverApp(){
   if(!me)return wrap('<h2>Contul tău nu este legat de un șofer</h2><p>Spune-i șefului să te lege de profilul tău.</p>');
   if(!t)return wrap(`<h2>Bună, ${esc(me.full_name.split(' ')[0])}!</h2><p>Nu ai un camion alocat încă. Anunță șeful.</p>`);
   const odo=D.v_truck_odometer.find(r=>r.truck_id===t.id)?.current_km;
-  const days=d=>Math.ceil((new Date(d)-new Date())/864e5),dd=v=>new Date(v).toLocaleDateString('ro-RO');
+  const days=d=>Math.ceil((new Date(d)-new Date())/864e5),dd=v=>new Date(v).toLocaleDateString(LOC);
   const docs=D.documents.filter(x=>x.expires_on).sort((a,b)=>a.expires_on.localeCompare(b.expires_on));
   const soon=docs.filter(x=>days(x.expires_on)<=30);
   const field=(name,label,ph)=>`<label>${label}<input name="${name}" inputmode="decimal" placeholder="${ph||''}" autocomplete="off" required></label>`;
   if(dv==='ok')return wrap(`<div class="ok">✓</div><h2 style="text-align:center">Gata, am salvat!</h2>${back}`);
-  if(dv==='fuel')return wrap(`${back}<h2>⛽ Am alimentat</h2><form id="dfuel">${field('liters','Câți litri?','ex. 350')}${field('total','Cât ai plătit în total?','ex. 520')}<div class="pick"><label class="opt"><input type="radio" name="currency" value="EUR" checked><span>EUR</span></label><label class="opt"><input type="radio" name="currency" value="RON"><span>RON</span></label></div>${field('km','Kilometrajul de la bord',odo?'ultimul: '+num(odo):'')}<p>Ai făcut plinul complet?</p><div class="pick"><label class="opt"><input type="radio" name="full" value="1" checked><span>Da</span></label><label class="opt"><input type="radio" name="full" value="0"><span>Nu</span></label></div><label>Unde? (nu e obligatoriu)<input name="loc"></label><button class="big p" style="justify-content:center">Salvează</button></form>`);
+  if(dv==='fuel')return wrap(`${back}<h2>⛽ Am alimentat</h2><form id="dfuel">${field('liters','Câți litri?','ex. 350')}${field('km','Kilometrajul de la bord',odo?'ultimul: '+num(odo):'')}<p>Ai făcut plinul complet?</p><div class="pick"><label class="opt"><input type="radio" name="full" value="1" checked><span>Da</span></label><label class="opt"><input type="radio" name="full" value="0"><span>Nu</span></label></div><label>Unde? (nu e obligatoriu)<input name="loc"></label><button class="big p" style="justify-content:center">Salvează</button></form>`);
   if(dv==='km')return wrap(`${back}<h2>🔢 Kilometrajul</h2><form id="dkm">${field('km','Cât arată kilometrajul acum?',odo?'ultimul: '+num(odo):'')}<button class="big p" style="justify-content:center">Salvează</button></form>`);
   if(dv==='docs')return wrap(`${back}<h2>📄 Documentele mele</h2>${docs.map(x=>`<div class="c ${days(x.expires_on)<=30?'warn':''}"><b>${esc(T.documents[1][0][2][x.type]||x.type)}</b><br>expiră la ${dd(x.expires_on)} (${days(x.expires_on)<0?'expirat':'peste '+days(x.expires_on)+' zile'})</div>`).join('')||'<p>Nu ai documente introduse.</p>'}`);
-  if(dv==='hist')return wrap(`${back}<h2>🕘 Ultimele alimentări</h2>${D.fuel_transactions.sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at)).slice(0,10).map(x=>`<div class="c"><b>${num(x.liters,1)} litri</b>, ${num(x.total_amount,2)} ${x.currency}<br>${dd(x.occurred_at)}, ${num(x.odometer_km)} km</div>`).join('')||'<p>Nimic încă.</p>'}`);
+  if(dv==='hist')return wrap(`${back}<h2>🕘 Ultimele alimentări</h2>${D.fuel_transactions.sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at)).slice(0,10).map(x=>`<div class="c"><b>${num(x.liters,1)} litri</b><br>${dd(x.occurred_at)}, ${num(x.odometer_km)} km</div>`).join('')||'<p>Nimic încă.</p>'}`);
   wrap(`<h2>Bună, ${esc(me.full_name.split(' ')[0])}!</h2><div class="c"><b style="font-size:26px">${esc(t.plate)}</b><br>${esc(t.make)} ${esc(t.model||'')}${odo!=null?'<br>'+num(odo)+' km':''}</div>${soon.map(x=>`<div class="c warn">⚠️ ${esc(T.documents[1][0][2][x.type]||x.type)} expiră ${days(x.expires_on)<0?'(expirat)':'în '+days(x.expires_on)+' zile'}</div>`).join('')}
   <button class="big p" data-dv="fuel"><i>⛽</i>Am alimentat</button><button class="big" data-dv="km"><i>🔢</i>Kilometrajul</button><button class="big" data-dv="docs"><i>📄</i>Documentele mele</button><button class="big" data-dv="hist"><i>🕘</i>Ultimele alimentări</button>`);
 }
@@ -156,14 +353,14 @@ async function teamLoad(){
   if(m.error||i.error)return box.innerHTML=`<div class="c">Echipa nu poate fi încărcată: ${esc((m.error||i.error).message)}</div>`;
   const invRoles=Object.entries(RL),free=[['','Profil de șofer (doar pentru rolul Șofer)'],...D.drivers.filter(d=>!d.user_id).map(d=>[d.id,d.full_name])];
   box.innerHTML=`<h3>Echipa</h3>${m.data.map(x=>`<div class="c"><b>${esc(x.email)}</b>${x.user_id===user.id?' (tu)':''}<select class="role" data-mid="${x.membership_id}">${opts(Object.entries(RL),x.role)}</select>${x.user_id===user.id?'':`<button data-rm="${x.membership_id}">Scoate din firmă</button>`}</div>`).join('')}
-  <h3>Invitații în așteptare</h3>${i.data.map(x=>`<div class="c">${esc(x.email)}, ${RL[x.role]}<br><small>expiră ${new Date(x.expires_at).toLocaleDateString('ro-RO')}</small><button data-ri="${x.id}">Anulează</button></div>`).join('')||'<p>Nicio invitație.</p>'}
+  <h3>Invitații în așteptare</h3>${i.data.map(x=>`<div class="c">${esc(x.email)}, ${RL[x.role]}<br><small>expiră ${new Date(x.expires_at).toLocaleDateString(LOC)}</small><button data-ri="${x.id}">Anulează</button></div>`).join('')||'<p>Nicio invitație.</p>'}
   <form class="c" id="invite"><h3>Invită un coleg</h3><input name="email" type="email" placeholder="Email" required><select name="role">${opts(invRoles,'fleet_manager')}</select><select name="driver_id">${opts(free,'')}</select><button class="p">Trimite invitația</button><small>Colegul își face cont cu exact acest email, iar aplicația îl adaugă automat în firmă. Spune-i tu linkul aplicației: nu trimitem emailuri.</small></form>`;
 }
 async function load(){
   const {data:{session}}=await db.auth.getSession();
   user=session?.user;member=null;$('header').hidden=!user;$('#nav').innerHTML='';
   if(recovering&&user)return $('#app').innerHTML=`<form class="c" id="newpass"><h3>Parolă nouă</h3><input name="password" type="password" minlength="8" autocomplete="new-password" required><button class="p">Salvează parola</button></form>`;
-  if(!user)return $('#app').innerHTML=`<div class="hero">${ico('trucks')}<h1>FLEETCONTROL</h1>Toată flota ta într-un singur loc.<br>Alimentări, costuri, service și documente.</div><form class="c" id="auth"><h3>Intră în contul firmei</h3><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Parolă<input name="password" type="password" minlength="8" required></label><button class="p" value="in">Intră în cont</button><button value="up">Creează cont nou</button><button type="button" id="forgot">Am uitat parola</button></form>`;
+  if(!user)return $('#app').innerHTML=`<div class="hero"><select class="lang"><option value="ro">RO</option><option value="en">EN</option><option value="de">DE</option></select>${ico('trucks')}<h1>FLEETCONTROL</h1>Toată flota ta într-un singur loc.<br>Alimentări, costuri, service și documente.</div><form class="c" id="auth"><h3>Intră în contul firmei</h3><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Parolă<input name="password" type="password" minlength="8" required></label><button class="p" value="in">Intră în cont</button><button value="up">Creează cont nou</button><button type="button" id="forgot">Am uitat parola</button></form>`;
   await db.rpc('accept_invitations');
   const m=await db.from('memberships').select('company_id,role,companies(*)').eq('user_id',user.id).order('created_at').limit(1);
   if(m.error)return fail(m.error);
@@ -189,7 +386,7 @@ function dash2(){
   const M=D.v_truck_monthly,C=D.v_consumption,cost=r=>+r.fuel_eur+ +r.maintenance_eur+ +r.other_eur,sum=(a,f)=>a.reduce((x,r)=>x+(+f(r)||0),0);
   const mk=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,now=new Date(),by={};
   M.forEach(r=>{const k=r.month.slice(0,7);by[k]=(by[k]||0)+cost(r)});
-  const ser=[...Array(6)].map((_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-5+i,1);return[d.toLocaleDateString('ro-RO',{month:'short'}),by[mk(d)]||0]});
+  const ser=[...Array(6)].map((_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-5+i,1);return[d.toLocaleDateString(LOC,{month:'short'}),by[mk(d)]||0]});
   const cur=by[mk(now)]||0,prev=by[mk(new Date(now.getFullYear(),now.getMonth()-1,1))]||0,pct=prev?(cur-prev)/prev*100:null;
   const al=D.alerts.filter(a=>!a.resolved_at),km=sum(C,r=>r.km),fuel=sum(M,r=>r.fuel_eur),maint=sum(M,r=>r.maintenance_eur),other=sum(M,r=>r.other_eur);
   const tile=(ic,l,v)=>`<div class="tile"><span class="ti">${ico(ic)}</span><small>${l}</small><b>${v}</b></div>`;
@@ -220,7 +417,7 @@ function dash(){
   <div class="g">${k('Camioane',D.trucks.length)}${k('Active / service / inactive',`${count('active')} / ${count('service')} / ${count('inactive')}`)}${k('Șoferi',D.drivers.length)}${k('Km la bord',num(sum(D.v_truck_odometer,r=>r.current_km)))}${k('Motorină, total',eur(sum(M,r=>r.fuel_eur)))}${k('Mentenanță',eur(sum(M,r=>r.maintenance_eur)))}${k('Consum L/100 km',km?num(sum(C,r=>r.liters)*100/km,1):'—')}${k('Motorină pe km',km?num(sum(C,r=>r.fuel_eur_per_km*r.km)/km,2)+' EUR':'—')}${k('Profit total',eur(sum(M,r=>r.profit_eur)))}</div>
   ${bars('Cheltuieli lunare',Object.entries(months).sort(),eur)}${bars('Cost pe camion',D.trucks.map(t=>[t.plate,sum(M.filter(r=>r.truck_id===t.id),cost)]),eur)}${bars('Consum pe camion (L/100 km)',D.trucks.map(t=>{const a=C.filter(r=>r.truck_id===t.id),d=sum(a,r=>r.km);return[t.plate,d?sum(a,r=>r.liters)*100/d:0]}),v=>num(v,1))}`;
 }
-const show=([c,,t],v)=>v==null?'—':typeof t==='object'?t[v]:String(t)[0]==='@'?label(t.slice(1),v):t==='datetime-local'?new Date(v).toLocaleString('ro-RO'):v;
+const show=([c,,t],v)=>v==null?'—':typeof t==='object'?t[v]:String(t)[0]==='@'?label(t.slice(1),v):t==='datetime-local'?new Date(v).toLocaleString(LOC):v;
 function input([c,l,t='text',req]){
   let v=edit[c]??(c==='fx_rate'?1:'');
   if(typeof t==='object'||t[0]==='@'){
@@ -264,11 +461,11 @@ document.addEventListener('submit',async e=>{
     if(!r.error){say('Invitația a fost salvată. Spune-i colegului să își facă cont cu acest email.');f.reset()}
   }else if(f.id==='assign'){r=await db.rpc('assign_truck',{p_driver:aid,p_truck:v.truck||null});if(!r.error){say('Alocarea a fost salvată.');view='drivers'}
   }else if(f.id==='dfuel'){
-    const n=x=>Number(String(x??'').replace(',','.')),me=D.drivers[0],t=D.trucks[0],liters=n(v.liters),total=n(v.total),km=Math.round(n(v.km));
-    if(!(liters>0&&total>0&&km>0)){if(b)b.disabled=false;return say('Scrie litrii, suma plătită și kilometrajul.')}
+    const n=x=>Number(String(x??'').replace(',','.')),me=D.drivers[0],t=D.trucks[0],liters=n(v.liters),km=Math.round(n(v.km));
+    if(!(liters>0&&km>0)){if(b)b.disabled=false;return say('Scrie litrii și kilometrajul.')}
     if(t.tank_liters&&liters>t.tank_liters*1.2){if(b)b.disabled=false;return say('Prea mulți litri pentru rezervor. Verifică.')}
     const card=D.fuel_cards.find(c=>c.active&&(c.truck_id===t.id||c.driver_id===me.id));
-    r=await db.from('fuel_transactions').insert({company_id:member.company_id,truck_id:t.id,driver_id:me.id,card_id:card?.id||null,occurred_at:new Date().toISOString(),location:v.loc,liters,unit_price:Math.round(total/liters*1e4)/1e4,total_amount:total,currency:v.currency,fx_rate:v.currency==='EUR'?1:RON_EUR,odometer_km:km,is_full_tank:v.full==='1',product:'diesel'});
+    r=await db.from('fuel_transactions').insert({company_id:member.company_id,truck_id:t.id,driver_id:me.id,card_id:card?.id||null,occurred_at:new Date().toISOString(),location:v.loc,liters,odometer_km:km,is_full_tank:v.full==='1',product:'diesel'});
     if(!r.error)dv='ok';
   }else if(f.id==='dkm'){const km=Math.round(Number(String(v.km).replace(',','.')));
     if(!(km>0)){if(b)b.disabled=false;return say('Scrie kilometrajul.')}
@@ -284,7 +481,7 @@ document.addEventListener('submit',async e=>{
     }
     if(v.occurred_at)v.occurred_at=new Date(v.occurred_at).toISOString();
     if(v.country)v.country=v.country.toUpperCase();
-    if(view==='fuel_transactions')v.total_amount=Math.round(v.liters*v.unit_price*100)/100;
+    if(view==='fuel_transactions')v.total_amount=v.unit_price?Math.round(v.liters*v.unit_price*100)/100:null;
     r=edit.id?await db.from(view).update(v).eq('id',edit.id).select():await db.from(view).insert({...v,company_id:member.company_id}).select();
     if(!r.error&&!r.data.length)r.error={message:'nu aveți permisiunea necesară'};
     if(!r.error)edit=null;
@@ -395,7 +592,7 @@ function truckView(){
   const x=stats(t),M=of('v_truck_monthly',t.id),total=M.reduce((a,r)=>a+ +r.fuel_eur+ +r.maintenance_eur+ +r.other_eur,0);
   const ops=['admin','fleet_manager'].includes(member.role),k=(l,v)=>`<div class="c">${l}<b>${v}</b></div>`;
   const sec=(title,table,line)=>{const a=of(table,t.id).sort((p,q)=>String(q.occurred_at||q.performed_on||q.spent_on||q.expires_on||q.read_at).localeCompare(String(p.occurred_at||p.performed_on||p.spent_on||p.expires_on||p.read_at)));return `<div class="c"><h3>${title} (${a.length})</h3>${a.slice(0,8).map(r=>`<p>${line(r)}</p>`).join('')||'Nimic încă.'}</div>`};
-  const d=v=>v?new Date(v).toLocaleDateString('ro-RO'):'—',name=(table,c,v)=>show(T[table][1].find(f=>f[0]===c),v);
+  const d=v=>v?new Date(v).toLocaleDateString(LOC):'—',name=(table,c,v)=>show(T[table][1].find(f=>f[0]===c),v);
   $('#app').innerHTML=`<div class="hero" style="display:flex;justify-content:space-between;align-items:center"><div><h2>${esc(t.plate)}</h2>${esc(t.make)} ${esc(t.model||'')} ${t.year||''}<br>Scor de stare (orientativ)</div><div style="color:var(--ink);background:var(--card);border-radius:50%">${ring(x.score)}</div></div>
   <div class="g">${k('Kilometraj',x.odo!=null?num(x.odo)+' km':'—')}${k('Consum real / estimat',(x.cons?num(x.cons,1):'—')+' / '+(t.est_l_per_100km??'—'))}${k('Cost total',eur(total))}${k('Alerte',x.al.length)}</div>
   ${x.al.map(a=>`<div class="c">⚠️ ${esc(a.message)}</div>`).join('')}
@@ -435,6 +632,17 @@ document.addEventListener('click',e=>{
   if(b.dataset.dv){dv=b.dataset.dv;say('');render()}
   if(b.dataset.asg)assignView(b.dataset.asg);
 });
+document.addEventListener('change',e=>{
+  if(!e.target.classList?.contains('lang'))return;
+  LANG=e.target.value;LOC={ro:'ro-RO',en:'en-GB',de:'de-DE'}[LANG];
+  try{localStorage.setItem('fc-lang',LANG)}catch(x){}
+  document.documentElement.lang=LANG;$('#out').textContent='Ieșire';
+  member?render():load();localize(document.querySelector('header'));
+});
+document.querySelectorAll('.lang').forEach(x=>x.value=LANG);
+const watch=new MutationObserver(()=>{watch.disconnect();localize(document.body);document.querySelectorAll('.lang').forEach(x=>x.value=LANG);go()});
+const go=()=>['#app','#nav','#msg','header'].forEach(q=>watch.observe(document.querySelector(q),{childList:true,subtree:true}));
+go();localize(document.body);
 load();
 </script>
 </body>
