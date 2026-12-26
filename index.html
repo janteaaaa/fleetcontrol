@@ -52,6 +52,10 @@ button.car{display:block;text-align:left;padding:16px;border-radius:22px;margin-
 .ring{animation:pop .9s .4s ease-out both}#app>*{animation:up .5s ease-out backwards}#app>*:nth-child(2){animation-delay:.07s}#app>*:nth-child(3){animation-delay:.14s}#app>*:nth-child(n+4){animation-delay:.21s}
 @keyframes up{from{opacity:0;transform:translateY(16px)}}@keyframes road{to{stroke-dashoffset:-56}}@keyframes bob{50%{transform:translateY(-2px)}}@keyframes drive{from{transform:translateX(-240px)}}@keyframes pop{from{transform:scale(.4) rotate(-90deg);opacity:0}}@keyframes grow{from{transform:scaleY(0)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.dr{font-size:20px}.dr h2{font-size:28px}.dr input{font-size:26px;padding:16px}.dr p{margin:8px 0}
+.big{display:flex;align-items:center;gap:16px;width:100%;min-height:84px;font-size:21px;font-weight:700;text-align:left;border-radius:22px;padding:16px;margin:0 0 12px}.big i{font-size:36px;font-style:normal;margin:0;height:auto;background:none}
+.opt{position:relative}.opt input{position:absolute;opacity:0}.opt span{display:block;padding:18px;text-align:center;border:2px solid var(--line);border-radius:16px;font-weight:700;background:var(--card)}.opt input:checked+span{background:var(--acc);border-color:var(--acc);color:#1a1200}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.ok{font-size:90px;color:#22a06b;text-align:center;animation:pop .6s both}.warn{border-left:6px solid #e2483d}
 </style>
 </head>
 <body>
@@ -101,22 +105,60 @@ async function all(n){
     if(r.data.length<1000)return{data};
   }
 }
+let aid=null;
+function assignView(id){
+  const d=D.drivers.find(x=>x.id===id);aid=id;
+  const cur=D.truck_assignments.find(a=>a.driver_id===id&&/,\)$/.test(a.period));
+  $('#app').innerHTML=`<h2>Camion pentru ${esc(d.full_name)}</h2><form class="c" id="assign"><p>Acum: <b>${cur?esc(label('trucks',cur.truck_id)):'niciun camion'}</b></p><select name="truck">${opts([['','Fără camion'],...D.trucks.map(t=>[t.id,t.plate])],cur?.truck_id||'')}</select><button class="p">Salvează</button><button type="button" data-v="drivers">Înapoi</button></form>`;
+}
+const RON_EUR=0.2;let dv='home';
+function driverApp(){
+  const me=D.drivers[0],t=D.trucks[0],wrap=h=>$('#app').innerHTML=`<div class="dr">${h}</div>`;
+  const back='<button class="big" data-dv="home"><i>←</i>Înapoi</button>';
+  if(!me)return wrap('<h2>Contul tău nu este legat de un șofer</h2><p>Spune-i șefului să te lege de profilul tău.</p>');
+  if(!t)return wrap(`<h2>Bună, ${esc(me.full_name.split(' ')[0])}!</h2><p>Nu ai un camion alocat încă. Anunță șeful.</p>`);
+  const odo=D.v_truck_odometer.find(r=>r.truck_id===t.id)?.current_km;
+  const days=d=>Math.ceil((new Date(d)-new Date())/864e5),dd=v=>new Date(v).toLocaleDateString('ro-RO');
+  const docs=D.documents.filter(x=>x.expires_on).sort((a,b)=>a.expires_on.localeCompare(b.expires_on));
+  const soon=docs.filter(x=>days(x.expires_on)<=30);
+  const field=(name,label,ph)=>`<label>${label}<input name="${name}" inputmode="decimal" placeholder="${ph||''}" autocomplete="off" required></label>`;
+  if(dv==='ok')return wrap(`<div class="ok">✓</div><h2 style="text-align:center">Gata, am salvat!</h2>${back}`);
+  if(dv==='fuel')return wrap(`${back}<h2>⛽ Am alimentat</h2><form id="dfuel">${field('liters','Câți litri?','ex. 350')}${field('total','Cât ai plătit în total?','ex. 520')}<div class="pick"><label class="opt"><input type="radio" name="currency" value="EUR" checked><span>EUR</span></label><label class="opt"><input type="radio" name="currency" value="RON"><span>RON</span></label></div>${field('km','Kilometrajul de la bord',odo?'ultimul: '+num(odo):'')}<p>Ai făcut plinul complet?</p><div class="pick"><label class="opt"><input type="radio" name="full" value="1" checked><span>Da</span></label><label class="opt"><input type="radio" name="full" value="0"><span>Nu</span></label></div><label>Unde? (nu e obligatoriu)<input name="loc"></label><button class="big p" style="justify-content:center">Salvează</button></form>`);
+  if(dv==='km')return wrap(`${back}<h2>🔢 Kilometrajul</h2><form id="dkm">${field('km','Cât arată kilometrajul acum?',odo?'ultimul: '+num(odo):'')}<button class="big p" style="justify-content:center">Salvează</button></form>`);
+  if(dv==='docs')return wrap(`${back}<h2>📄 Documentele mele</h2>${docs.map(x=>`<div class="c ${days(x.expires_on)<=30?'warn':''}"><b>${esc(T.documents[1][0][2][x.type]||x.type)}</b><br>expiră la ${dd(x.expires_on)} (${days(x.expires_on)<0?'expirat':'peste '+days(x.expires_on)+' zile'})</div>`).join('')||'<p>Nu ai documente introduse.</p>'}`);
+  if(dv==='hist')return wrap(`${back}<h2>🕘 Ultimele alimentări</h2>${D.fuel_transactions.sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at)).slice(0,10).map(x=>`<div class="c"><b>${num(x.liters,1)} litri</b>, ${num(x.total_amount,2)} ${x.currency}<br>${dd(x.occurred_at)}, ${num(x.odometer_km)} km</div>`).join('')||'<p>Nimic încă.</p>'}`);
+  wrap(`<h2>Bună, ${esc(me.full_name.split(' ')[0])}!</h2><div class="c"><b style="font-size:26px">${esc(t.plate)}</b><br>${esc(t.make)} ${esc(t.model||'')}${odo!=null?'<br>'+num(odo)+' km':''}</div>${soon.map(x=>`<div class="c warn">⚠️ ${esc(T.documents[1][0][2][x.type]||x.type)} expiră ${days(x.expires_on)<0?'(expirat)':'în '+days(x.expires_on)+' zile'}</div>`).join('')}
+  <button class="big p" data-dv="fuel"><i>⛽</i>Am alimentat</button><button class="big" data-dv="km"><i>🔢</i>Kilometrajul</button><button class="big" data-dv="docs"><i>📄</i>Documentele mele</button><button class="big" data-dv="hist"><i>🕘</i>Ultimele alimentări</button>`);
+}
 function profileView(){
   const c=member.companies,admin=member.role==='admin';
   const field=([k,l,type])=>`<label>${l}<input name="${k}" type="${type||'text'}" value="${esc(c[k])}" ${k==='name'?'required minlength="2"':''} ${admin?'':'disabled'}></label>`;
-  $('#app').innerHTML=`<h2>Firma</h2><form class="c" id="profile">${[['name','Numele firmei'],['cui','CUI'],['address','Adresă'],['phone','Telefon','tel'],['contact_email','Email de contact','email']].map(field).join('')}${admin?'<button class="p">Salvează</button>':'<small>Doar administratorul poate modifica datele.</small>'}</form>`;
+  $('#app').innerHTML=`<h2>Firma</h2><form class="c" id="profile">${[['name','Numele firmei'],['cui','CUI'],['address','Adresă'],['phone','Telefon','tel'],['contact_email','Email de contact','email']].map(field).join('')}${admin?'<button class="p">Salvează</button>':'<small>Doar administratorul poate modifica datele.</small>'}</form><div id="team"></div>`;
+  if(admin)teamLoad();
+}
+const RL={admin:'Administrator',fleet_manager:'Manager',accountant:'Contabil',driver:'Șofer'};
+async function teamLoad(){
+  const [m,i]=await Promise.all([db.rpc('team_members',{p_company:member.company_id}),db.from('invitations').select('*').eq('company_id',member.company_id).is('accepted_at',null).order('created_at')]);
+  const box=$('#team');if(!box)return;
+  if(m.error||i.error)return box.innerHTML=`<div class="c">Echipa nu poate fi încărcată: ${esc((m.error||i.error).message)}</div>`;
+  const invRoles=Object.entries(RL),free=[['','Profil de șofer (doar pentru rolul Șofer)'],...D.drivers.filter(d=>!d.user_id).map(d=>[d.id,d.full_name])];
+  box.innerHTML=`<h3>Echipa</h3>${m.data.map(x=>`<div class="c"><b>${esc(x.email)}</b>${x.user_id===user.id?' (tu)':''}<select class="role" data-mid="${x.membership_id}">${opts(Object.entries(RL),x.role)}</select>${x.user_id===user.id?'':`<button data-rm="${x.membership_id}">Scoate din firmă</button>`}</div>`).join('')}
+  <h3>Invitații în așteptare</h3>${i.data.map(x=>`<div class="c">${esc(x.email)}, ${RL[x.role]}<br><small>expiră ${new Date(x.expires_at).toLocaleDateString('ro-RO')}</small><button data-ri="${x.id}">Anulează</button></div>`).join('')||'<p>Nicio invitație.</p>'}
+  <form class="c" id="invite"><h3>Invită un coleg</h3><input name="email" type="email" placeholder="Email" required><select name="role">${opts(invRoles,'fleet_manager')}</select><select name="driver_id">${opts(free,'')}</select><button class="p">Trimite invitația</button><small>Colegul își face cont cu exact acest email, iar aplicația îl adaugă automat în firmă. Spune-i tu linkul aplicației: nu trimitem emailuri.</small></form>`;
 }
 async function load(){
   const {data:{session}}=await db.auth.getSession();
   user=session?.user;member=null;$('header').hidden=!user;$('#nav').innerHTML='';
   if(recovering&&user)return $('#app').innerHTML=`<form class="c" id="newpass"><h3>Parolă nouă</h3><input name="password" type="password" minlength="8" autocomplete="new-password" required><button class="p">Salvează parola</button></form>`;
   if(!user)return $('#app').innerHTML=`<div class="hero">${ico('trucks')}<h1>FLEETCONTROL</h1>Toată flota ta într-un singur loc.<br>Alimentări, costuri, service și documente.</div><form class="c" id="auth"><h3>Intră în contul firmei</h3><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Parolă<input name="password" type="password" minlength="8" required></label><button class="p" value="in">Intră în cont</button><button value="up">Creează cont nou</button><button type="button" id="forgot">Am uitat parola</button></form>`;
-  const m=await db.from('memberships').select('company_id,role,companies(*)').eq('user_id',user.id).limit(1);
+  await db.rpc('accept_invitations');
+  const m=await db.from('memberships').select('company_id,role,companies(*)').eq('user_id',user.id).order('created_at').limit(1);
   if(m.error)return fail(m.error);
   member=m.data[0];
   if(!member)return $('#app').innerHTML=`<form class="c" id="company"><h2>Firma ta</h2><input name="name" minlength="2" placeholder="Numele firmei" required><button class="p">Creează firma</button></form>`;
   if(['admin','fleet_manager'].includes(member.role)){const r=await db.rpc('refresh_alerts',{p_company:member.company_id});if(r.error)fail(r.error)}
-  const names=[...Object.keys(T),'alerts','v_consumption','v_truck_monthly','v_truck_odometer','odometer_readings'];
+  let names=[...Object.keys(T),'alerts','v_consumption','v_truck_monthly','v_truck_odometer','odometer_readings','truck_assignments'];
+  if(member.role==='driver')names=['trucks','drivers','fuel_cards','fuel_transactions','documents','v_truck_odometer'];
   const res=await Promise.all(names.map(all));
   res.forEach((r,i)=>{if(r.error)fail(r.error);D[names[i]]=r.data||[]});
   render();
@@ -150,9 +192,10 @@ function input([c,l,t='text',req]){
 }
 function list(){
   const F=T[view][1];
-  $('#list').innerHTML=D[view].filter(r=>F.map(f=>show(f,r[f[0]])).join(' ').toLowerCase().includes(q.toLowerCase())).map(r=>`<div class="c"><h3>${esc(show(F[0],r[F[0][0]]))}</h3><dl>${F.slice(1).map(f=>`<div><dt>${f[1]}</dt><dd>${esc(show(f,r[f[0]]))}</dd></div>`).join('')}</dl><div class="r">${view==='trucks'?`<button class="p" data-p="${r.id}">Fișa</button>`:''}${can()&&member.role!=='driver'?`<button data-a="edit" data-id="${r.id}">Modifică</button>`:''}${member.role==='admin'?`<button data-a="del" data-id="${r.id}">Șterge</button>`:''}</div></div>`).join('')||'<p>Nicio înregistrare.</p>';
+  $('#list').innerHTML=D[view].filter(r=>F.map(f=>show(f,r[f[0]])).join(' ').toLowerCase().includes(q.toLowerCase())).map(r=>`<div class="c"><h3>${esc(show(F[0],r[F[0][0]]))}</h3><dl>${F.slice(1).map(f=>`<div><dt>${f[1]}</dt><dd>${esc(show(f,r[f[0]]))}</dd></div>`).join('')}</dl><div class="r">${view==='drivers'?`<button class="p" data-asg="${r.id}">Camion alocat</button>`:''}${view==='trucks'?`<button class="p" data-p="${r.id}">Fișa</button>`:''}${can()&&member.role!=='driver'?`<button data-a="edit" data-id="${r.id}">Modifică</button>`:''}${member.role==='admin'?`<button data-a="del" data-id="${r.id}">Șterge</button>`:''}</div></div>`).join('')||'<p>Nicio înregistrare.</p>';
 }
 function render(){
+  if(member.role==='driver'){$('#nav').innerHTML='';return driverApp()}
   const main=['dash','trucks','fuel_transactions','documents'];
   $('#nav').innerHTML=pages().map(([k,l])=>`<button data-v="${k}" class="${main.includes(k)?'':'x'} ${view===k?'on':''}">${ico(k)}${l}</button>`).join('')+`<button data-v="menu" class="m ${view==='menu'?'on':''}">${ico('menu')}Meniu</button>`;
   if(view==='menu')return $('#app').innerHTML=`<h2>Meniu</h2><div class="tiles">${pages().map(([k,l])=>`<button data-v="${k}">${ico(k)}${l}</button>`).join('')}</div>`;
@@ -176,6 +219,20 @@ document.addEventListener('submit',async e=>{
     else r=await db.auth.signInWithPassword(v);
   }else if(f.id==='newpass'){r=await db.auth.updateUser({password:v.password});if(!r.error){recovering=false;say('Parola a fost schimbată.')}
   }else if(f.id==='odo'){r=await db.from('odometer_readings').insert({company_id:member.company_id,truck_id:pid,km:+v.km});
+  }else if(f.id==='invite'){if(v.role==='driver'&&!v.driver_id){if(b)b.disabled=false;return say('Pentru rolul Șofer alege profilul lui.')}
+    r=await db.from('invitations').upsert({company_id:member.company_id,email:v.email.toLowerCase(),role:v.role,driver_id:v.role==='driver'?v.driver_id:null,accepted_at:null,expires_at:new Date(Date.now()+14*864e5).toISOString()},{onConflict:'company_id,email'}).select();
+    if(!r.error){say('Invitația a fost salvată. Spune-i colegului să își facă cont cu acest email.');f.reset()}
+  }else if(f.id==='assign'){r=await db.rpc('assign_truck',{p_driver:aid,p_truck:v.truck||null});if(!r.error){say('Alocarea a fost salvată.');view='drivers'}
+  }else if(f.id==='dfuel'){
+    const n=x=>Number(String(x??'').replace(',','.')),me=D.drivers[0],t=D.trucks[0],liters=n(v.liters),total=n(v.total),km=Math.round(n(v.km));
+    if(!(liters>0&&total>0&&km>0)){if(b)b.disabled=false;return say('Scrie litrii, suma plătită și kilometrajul.')}
+    if(t.tank_liters&&liters>t.tank_liters*1.2){if(b)b.disabled=false;return say('Prea mulți litri pentru rezervor. Verifică.')}
+    const card=D.fuel_cards.find(c=>c.active&&(c.truck_id===t.id||c.driver_id===me.id));
+    r=await db.from('fuel_transactions').insert({company_id:member.company_id,truck_id:t.id,driver_id:me.id,card_id:card?.id||null,occurred_at:new Date().toISOString(),location:v.loc,liters,unit_price:Math.round(total/liters*1e4)/1e4,total_amount:total,currency:v.currency,fx_rate:v.currency==='EUR'?1:RON_EUR,odometer_km:km,is_full_tank:v.full==='1',product:'diesel'});
+    if(!r.error)dv='ok';
+  }else if(f.id==='dkm'){const km=Math.round(Number(String(v.km).replace(',','.')));
+    if(!(km>0)){if(b)b.disabled=false;return say('Scrie kilometrajul.')}
+    r=await db.from('odometer_readings').insert({company_id:member.company_id,truck_id:D.trucks[0].id,km});if(!r.error)dv='ok';
   }else if(f.id==='profile'){r=await db.from('companies').update(v).eq('id',member.company_id).select();
     if(!r.error&&!r.data.length)r.error={message:'doar administratorul poate modifica firma'};
     if(!r.error)say('Profilul firmei a fost salvat.');
@@ -322,6 +379,22 @@ document.addEventListener('click',async e=>{
   }
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b){view=b.dataset.add;edit={};q='';render()}});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rm){if(!confirm('Scoți această persoană din firmă?'))return;const r=await db.from('memberships').delete().eq('id',b.dataset.rm).select();r.error?fail(r.error):teamLoad()}
+  if(b.dataset.ri){const r=await db.from('invitations').delete().eq('id',b.dataset.ri).select();r.error?fail(r.error):teamLoad()}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;if(!t.dataset?.mid)return;
+  const r=await db.from('memberships').update({role:t.value}).eq('id',t.dataset.mid).select();
+  if(r.error)fail(r.error);else say('Rolul a fost schimbat.');
+  teamLoad();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.dv){dv=b.dataset.dv;say('');render()}
+  if(b.dataset.asg)assignView(b.dataset.asg);
+});
 load();
 </script>
 </body>
